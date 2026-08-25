@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-white text-slate-800">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECURE ACCESS TERMINAL - Cybercrime Command SOC</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Cyber radar pulse animation */
+        .pulse-glow {
+            box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                transform: scale(0.98);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.3);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 15px rgba(99, 102, 241, 0);
+            }
+            100% {
+                transform: scale(0.98);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-white relative overflow-hidden font-sans">
+
+    <!-- Login Box Card -->
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-lg p-8 shadow-xl relative z-10 mx-4 flex flex-col space-y-6">
+        
+        <!-- Header / Logo -->
+        <div class="flex flex-col items-center text-center space-y-3">
+            <div class="w-16 h-16 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-655 pulse-glow mb-2">
+                <i class="fa-solid fa-shield-halved text-3xl"></i>
+            </div>
+            <h1 class="text-xl font-black tracking-widest text-slate-800 uppercase">Secure SOC Terminal</h1>
+            <p class="text-[10px] font-bold text-indigo-650 uppercase tracking-wider">I4C National Command Center Operations</p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4 text-xs font-semibold">
+            <!-- Authority Select -->
+            <div class="space-y-1">
+                <label class="text-slate-500 tracking-wide uppercase text-[10px]">Select Authority Agency</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-building-shield"></i></span>
+                    <select id="auth-agency" class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold">
+                        <option value="NCCB">National Cyber Crime Bureau (NCCB)</option>
+                        <option value="RBI_NODAL">RBI Nodal Desk & CFCFRMS</option>
+                        <option value="POLICE_HQ">State Cyber Cell Division HQ</option>
+                        <option value="INT_CELL">Cyber Strike Intelligence Unit</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Badge ID -->
+            <div class="space-y-1">
+                <label class="text-slate-500 tracking-wide uppercase text-[10px]">Investigator Badge ID</label>
+                <div class="relative text-xs">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-id-badge"></i></span>
+                    <input type="text" id="badge-id" value="IP-749204" required class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded text-slate-800 focus:outline-none focus:border-indigo-500 placeholder-slate-400 font-mono font-bold" placeholder="IP-XXXXXX">
+                </div>
+            </div>
+
+            <!-- Security Key -->
+            <div class="space-y-1">
+                <label class="text-slate-500 tracking-wide uppercase text-[10px]">Terminal Password / Key</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-key"></i></span>
+                    <input type="password" id="badge-password" value="admin123" required class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded text-slate-800 focus:outline-none focus:border-indigo-500 placeholder-slate-400 font-mono font-bold" placeholder="••••••••">
+                </div>
+            </div>
+
+            <!-- Error banner -->
+            <div id="error-message" class="hidden p-2.5 bg-rose-50 border border-rose-200 rounded text-rose-600 font-bold text-[10px] text-center">
+                Invalid Security Key or Investigator Badge ID.
+            </div>
+
+            <!-- Submit button -->
+            <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-slate-100 font-black tracking-widest uppercase rounded shadow-md transition-all">
+                Authenticate Credentials
+            </button>
+        </form>
+
+        <!-- Terms Footer -->
+        <div class="text-center text-[9px] text-slate-400 leading-relaxed pt-2 border-t border-slate-150">
+            WARNING: Unauthorized access is strictly prohibited under Sec 66 of the Information Technology Act. All session telemetry is logged.
+        </div>
+    </div>
+
+    <script>
+        // Form submit handler
+        document.getElementById("login-form").addEventListener("submit", function(e) {
+            e.preventDefault();
+            
+            const agency = document.getElementById("auth-agency").value;
+            const badgeId = document.getElementById("badge-id").value.trim();
+            const password = document.getElementById("badge-password").value.trim();
+            const errorDiv = document.getElementById("error-message");
+            
+            // Basic static authentication check
+            if (badgeId.length >= 4 && password === "admin123") {
+                errorDiv.classList.add("hidden");
+                
+                // Store authorization token
+                localStorage.setItem("soc_auth_token", "AUTH-TOKEN-" + Math.random().toString(36).substr(2, 9).toUpperCase());
+                localStorage.setItem("soc_auth_badge", badgeId);
+                localStorage.setItem("soc_auth_agency", agency);
+                
+                // Redirect to main SOC Command HUD
+                window.location.href = "index.html";
+            } else {
+                errorDiv.classList.remove("hidden");
+            }
+        });
+    </script>
+</body>
+</html>

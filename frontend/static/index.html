@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-white text-slate-800">
+<head>
+    <script>
+        if (!localStorage.getItem("soc_auth_token")) {
+            window.location.href = "login.html";
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBERCRIME COMMAND OPERATIONS CENTER - National SOC</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet GIS Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Heatmap Library -->
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <!-- Vis.js Network Graph -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.9/standalone/umd/vis-network.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+            background: #f8fafc;
+        }
+        #network-graph {
+            width: 100%;
+            height: 100%;
+            background: #f8fafc;
+        }
+        /* Animated flowing transaction line effect */
+        .flow-line-anim {
+            stroke-dasharray: 10, 10;
+            animation: flow 25s linear infinite;
+        }
+        @keyframes flow {
+            to {
+                stroke-dashoffset: -1000;
+            }
+        }
+        /* Scanline effect for CCTV */
+        .scanline {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.15) 50%
+            );
+            background-size: 100% 4px;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden font-sans bg-white">
+    <!-- Force FontAwesome webfont pre-caching for Canvas Vis.js nodes -->
+    <div style="position: absolute; left: -9999px; top: -9999px; visibility: hidden;">
+        <i class="fa-solid fa-user"></i>
+        <i class="fa-solid fa-building-columns"></i>
+        <i class="fa-solid fa-lock"></i>
+        <i class="fa-solid fa-money-bill"></i>
+    </div>
+
+    <!-- Header Section -->
+    <header class="flex items-center justify-between px-6 py-3 bg-white border-b border-slate-200 shadow-sm text-slate-800">
+        <div class="flex items-center space-x-3">
+            <div class="flex items-center justify-center w-10 h-10 rounded bg-indigo-600 text-slate-100 shadow-md">
+                <i class="fa-solid fa-microchip text-xl"></i>
+            </div>
+            <div>
+                <h1 id="header-title" class="text-lg font-black tracking-wider text-slate-900">CYBERCRIME COMMAND SOC</h1>
+                <p id="header-subtitle" class="text-[9px] font-extrabold text-indigo-600 tracking-wider uppercase">Fusing Graph Analytics, Spatial-Temporal Corridors, & NLP Pattern Mining</p>
+            </div>
+        </div>
+        
+        <!-- Voice HUD & System state -->
+        <div class="flex items-center space-x-4">
+            <!-- Language Selector Dropdown -->
+            <div class="flex items-center space-x-2 bg-slate-100 border border-slate-200 rounded px-2.5 py-1.5">
+                <i class="fa-solid fa-language text-indigo-600"></i>
+                <select id="language-select" class="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer">
+                    <option value="en" class="bg-white text-slate-700">English</option>
+                    <option value="hi" class="bg-white text-slate-700">हिन्दी (Hindi)</option>
+                    <option value="ta" class="bg-white text-slate-700">தமிழ் (Tamil)</option>
+                    <option value="te" class="bg-white text-slate-700">తెలుగు (Telugu)</option>
+                    <option value="bn" class="bg-white text-slate-700">বাংলা (Bengali)</option>
+                </select>
+            </div>
+
+            <!-- Voice Assistant Indicator -->
+            <button id="voice-assistant-btn" class="flex items-center px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-xs font-bold border border-slate-200 transition-all text-slate-700">
+                <i id="voice-mic-icon" class="fa-solid fa-microphone mr-2 text-slate-500"></i>
+                <span id="voice-status-text">Voice Control: Off</span>
+            </button>
+            
+            <div class="flex items-center px-3 py-1.5 rounded bg-white border border-slate-200 text-xs font-bold">
+                <span class="relative flex w-2 h-2 mr-2">
+                    <span class="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+                    <span class="relative inline-flex w-2 h-2 rounded-full bg-emerald-500"></span>
+                </span>
+                <span id="simulation-status-text" class="text-emerald-600 font-mono">LIVE_STREAM</span>
+            </div>
+            
+            <button id="toggle-sim-btn" class="px-3.5 py-1.5 text-xs font-bold transition-all rounded bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200">
+                <i class="fa-solid fa-pause"></i>
+            </button>
+            <button id="logout-btn" class="px-3.5 py-1.5 text-xs font-bold transition-all rounded bg-slate-100 hover:bg-slate-200 text-rose-600 border border-slate-200" title="Logout Session">
+                <i class="fa-solid fa-power-off"></i>
+            </button>
+            <button id="manual-sim-btn" class="px-4 py-1.5 text-xs font-bold transition-all bg-indigo-600 hover:bg-indigo-500 rounded text-slate-100 shadow-md">
+                <i class="fa-solid fa-bolt mr-1.5"></i>Simulate Incident
+            </button>
+        </div>
+    </header>
+
+    <!-- Operational KPI Banner -->
+    <section class="grid grid-cols-4 border-b bg-slate-100 border-slate-200 divide-x divide-slate-200 text-xs font-semibold text-slate-700">
+        <div class="px-6 py-2.5 flex items-center justify-between">
+            <div>
+                <p id="label-stat-triaged" class="text-[9px] text-slate-500 uppercase tracking-wider">Total Complaints Triaged</p>
+                <h3 id="stat-total-complaints" class="text-lg font-black mt-0.5 text-slate-900">-</h3>
+            </div>
+            <div class="p-2 bg-indigo-50 text-indigo-600 rounded border border-indigo-100"><i class="fa-solid fa-file-invoice text-base"></i></div>
+        </div>
+        <div class="px-6 py-2.5 flex items-center justify-between">
+            <div>
+                <p id="label-stat-frozen" class="text-[9px] text-slate-500 uppercase tracking-wider">Intercepted / Frozen (INR)</p>
+                <h3 id="stat-blocked-funds" class="text-lg font-black mt-0.5 text-emerald-600">-</h3>
+            </div>
+            <div class="p-2 bg-emerald-50 text-emerald-600 rounded border border-emerald-100"><i class="fa-solid fa-indian-rupee-sign text-base"></i></div>
+        </div>
+        <div class="px-6 py-2.5 flex items-center justify-between">
+            <div>
+                <p id="label-stat-alerts" class="text-[9px] text-slate-500 uppercase tracking-wider">Alert Warnings Dispatched</p>
+                <h3 id="stat-active-alerts" class="text-lg font-black mt-0.5 text-amber-600">-</h3>
+            </div>
+            <div class="p-2 bg-amber-50 text-amber-600 rounded border border-amber-100"><i class="fa-solid fa-bell text-base"></i></div>
+        </div>
+        <div class="px-6 py-2.5 flex items-center justify-between">
+            <div>
+                <p id="label-stat-ratio" class="text-[9px] text-slate-500 uppercase tracking-wider">Fund Blocking Ratio</p>
+                <h3 id="stat-prevention-rate" class="text-lg font-black mt-0.5 text-indigo-600">-</h3>
+            </div>
+            <div class="p-2 bg-indigo-50 text-indigo-600 rounded border border-indigo-100"><i class="fa-solid fa-percent text-base"></i></div>
+        </div>
+    </section>
+
+    <!-- Main Command Body -->
+    <main class="flex flex-1 overflow-hidden">
+        
+        <!-- Left Sidebar: Active Case List -->
+        <aside class="w-1/4 bg-white border-r border-slate-200 flex flex-col">
+            <div class="p-4 border-b border-slate-200 bg-slate-50/55">
+                <h2 id="queue-title-header" class="text-xs font-black text-slate-700 tracking-wider uppercase"><i class="fa-solid fa-stream mr-2 text-indigo-500"></i>NCRP COMPLAINTS QUEUE</h2>
+                <div class="mt-2">
+                    <input id="search-complaint" type="text" placeholder="Search ID, category, city..." class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded text-slate-800 focus:outline-none focus:border-indigo-500 placeholder-slate-400">
+                </div>
+            </div>
+            <div id="complaints-list" class="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-200 bg-white">
+                <div class="p-6 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch animate-spin mr-2 text-indigo-500"></i>Loading live feed...</div>
+            </div>
+        </aside>
+
+        <!-- Center Stage: Map, Graph, or Telegram Chatbots Hub -->
+        <section class="w-2/4 flex flex-col bg-white border-r border-slate-200">
+            <!-- Workspace Tabs -->
+            <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4">
+                <div class="flex overflow-x-auto custom-scrollbar">
+                    <button id="tab-map" class="px-5 py-3 text-xs font-black tracking-wider uppercase border-b-2 border-indigo-500 text-indigo-600 focus:outline-none whitespace-nowrap">
+                        <i class="fa-solid fa-map-location-dot mr-2"></i>GIS Interceptor Map
+                    </button>
+                    <button id="tab-network" class="px-5 py-3 text-xs font-black tracking-wider uppercase border-b-2 border-transparent text-slate-500 hover:text-slate-700 focus:outline-none whitespace-nowrap">
+                        <i class="fa-solid fa-diagram-project mr-2"></i>GNN Mule Networks
+                    </button>
+                    <button id="tab-telegram" class="px-5 py-3 text-xs font-black tracking-wider uppercase border-b-2 border-transparent text-slate-500 hover:text-slate-700 focus:outline-none whitespace-nowrap">
+                        <i class="fa-brands fa-telegram mr-2"></i>Telegram Chatbots
+                    </button>
+                    <button id="tab-webhooks" class="px-5 py-3 text-xs font-black tracking-wider uppercase border-b-2 border-transparent text-slate-500 hover:text-slate-700 focus:outline-none whitespace-nowrap">
+                        <i class="fa-solid fa-satellite-dish mr-2"></i>Syndicates & Webhooks
+                    </button>
+                </div>
+                
+                <!-- Map layers control -->
+                <div id="map-layers-control" class="flex space-x-2.5 text-[9px] font-bold text-slate-500 mr-2">
+                    <label class="flex items-center space-x-1"><input type="checkbox" id="layer-atms" checked class="accent-indigo-500"><span id="label-layer-atms">ATMs</span></label>
+                    <label class="flex items-center space-x-1"><input type="checkbox" id="layer-heatmap" checked class="accent-rose-500"><span id="label-layer-heatmap">Risk Heatmap</span></label>
+                    <label class="flex items-center space-x-1"><input type="checkbox" id="layer-police" checked class="accent-blue-500"><span id="label-layer-police">PCR Units</span></label>
+                </div>
+            </div>
+            
+            <!-- Main Content Area -->
+            <div class="h-3/5 relative border-b border-slate-200 bg-slate-50">
+                <!-- Map Container -->
+                <div id="map-container" class="absolute inset-0 z-10">
+                    <div id="map"></div>
+                </div>
+                
+                <!-- Vis Network Graph Container -->
+                <div id="network-container" class="absolute inset-0 z-0 opacity-0 pointer-events-none transition-opacity duration-300">
+                    <div id="network-graph"></div>
+                </div>
+                
+                <!-- Telegram Simulator Client Container -->
+                <div id="telegram-container" class="absolute inset-0 z-0 opacity-0 pointer-events-none transition-opacity duration-300 flex bg-white font-sans">
+                    <div class="w-1/3 border-r border-slate-200 bg-slate-50 flex flex-col divide-y divide-slate-200">
+                        <div class="p-3 bg-slate-100 font-bold text-xs text-slate-500 tracking-wider uppercase">Active Channels</div>
+                        <div onclick="switchTelegramChannel('officer')" id="tg-channel-officer" class="p-3 cursor-pointer bg-white border-l-4 border-sky-500 flex items-center space-x-3 hover:bg-slate-50">
+                            <div class="w-9 h-9 rounded-full bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-500 font-bold text-sm">👮</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-700">Officer Warnings</span><span class="text-[9px] text-slate-400">Bot</span></div>
+                                <p class="text-[10px] text-slate-500 truncate">`/hotspots` trigger</p>
+                            </div>
+                        </div>
+                        <div onclick="switchTelegramChannel('citizen')" id="tg-channel-citizen" class="p-3 cursor-pointer flex items-center space-x-3 hover:bg-slate-50/50">
+                            <div class="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 font-bold text-sm">🏡</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-700">Citizen Support</span><span class="text-[9px] text-slate-400">Bot</span></div>
+                                <p class="text-[10px] text-slate-500 truncate">Report cyber scam</p>
+                            </div>
+                        </div>
+                        <div onclick="switchTelegramChannel('bank')" id="tg-channel-bank" class="p-3 cursor-pointer flex items-center space-x-3 hover:bg-slate-50/50">
+                            <div class="w-9 h-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm">🏦</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-700">Nodal Bank Desk</span><span class="text-[9px] text-slate-400">Bot</span></div>
+                                <p class="text-[10px] text-slate-500 truncate">`/freeze` account node</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex-1 flex flex-col bg-white">
+                        <div id="tg-chat-header" class="p-3 bg-slate-50 border-b border-slate-200 font-extrabold text-xs text-slate-700">@CyberLocator_Officer_Bot</div>
+                        <div id="tg-chat-messages" class="flex-1 p-4 overflow-y-auto custom-scrollbar flex flex-col space-y-3 bg-slate-50/30"></div>
+                        <div class="p-3 border-t border-slate-200 bg-white flex items-center space-x-2">
+                            <input id="tg-chat-input" type="text" placeholder="Type chatbot command (e.g. /hotspots, /status [ID])..." class="flex-1 text-xs px-3 py-2 bg-slate-50 border border-slate-250 rounded text-slate-800 focus:outline-none focus:border-sky-500">
+                            <button id="tg-send-btn" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-xs font-bold rounded text-slate-100">Send</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Webhooks and Syndicates Tab Container -->
+                <div id="webhooks-container" class="absolute inset-0 z-0 opacity-0 pointer-events-none transition-opacity duration-300 flex bg-white p-5 overflow-y-auto custom-scrollbar">
+                    <div class="grid grid-cols-2 gap-5 w-full">
+                        <!-- Left Panel: Webhooks dynamic alerts -->
+                        <div class="bg-slate-50 border border-slate-200 rounded p-4 flex flex-col space-y-3">
+                            <h3 class="text-xs font-black text-slate-700 tracking-wider uppercase flex items-center"><i class="fa-solid fa-satellite-dish mr-2 text-indigo-500"></i>Webhook Integrations</h3>
+                            <p class="text-[10px] text-slate-500 leading-relaxed">Register target HTTP APIs to receive automated proactive intelligence blocks. When a high-risk ATM exit is detected, a post payload is fired synchronously.</p>
+                            <div class="flex space-x-2">
+                                <input id="webhook-url" type="url" placeholder="https://api.domain.com/alerts" class="flex-1 text-[11px] px-2.5 py-2 bg-white border border-slate-200 rounded text-slate-800 focus:outline-none focus:border-indigo-500">
+                                <select id="webhook-event" class="text-[11px] px-2 py-2 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none">
+                                    <option value="ALL">All Alerts</option>
+                                    <option value="LEA_DISPATCH">LEA Dispatch</option>
+                                    <option value="BANK_WARN">Bank Warnings</option>
+                                </select>
+                                <button id="btn-add-webhook" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-xs font-bold rounded text-slate-100">Add</button>
+                            </div>
+                            <div class="flex-1 border border-slate-200 rounded bg-white p-3 overflow-y-auto custom-scrollbar min-h-[160px]">
+                                <h4 class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-2">Registered REST Webhooks</h4>
+                                <div id="webhooks-list" class="divide-y divide-slate-100 space-y-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Louvain syndicates -->
+                        <div class="bg-slate-50 border border-slate-200 rounded p-4 flex flex-col space-y-3">
+                            <h3 class="text-xs font-black text-slate-700 tracking-wider uppercase flex items-center"><i class="fa-solid fa-circle-nodes mr-2 text-indigo-500"></i>Organized Fraud Syndicates</h3>
+                            <p class="text-[10px] text-slate-500 leading-relaxed">The GNN engine clusters historical transaction pathways using Label Propagation to reveal recurring fraud communities operating across state borders.</p>
+                            <div class="flex-1 border border-slate-200 rounded bg-white p-3 overflow-y-auto custom-scrollbar min-h-[220px]">
+                                <h4 class="text-[9px] font-black text-slate-400 uppercase tracking-wider mb-2">Active Communities Detected</h4>
+                                <div id="syndicates-list" class="space-y-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Analytics Panel -->
+            <div class="h-2/5 bg-slate-100 p-4 flex flex-col">
+                <h3 class="text-xs font-black text-slate-700 tracking-wider uppercase mb-2"><i class="fa-solid fa-chart-bar mr-2 text-indigo-500"></i>AI Real-time Analytics</h3>
+                <div class="grid grid-cols-3 gap-4 flex-1 min-h-0">
+                    <div class="bg-white border border-slate-200 rounded p-2.5 flex flex-col items-center shadow-sm">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Crime Category Share</span>
+                        <div class="flex-1 w-full relative"><canvas id="chart-categories"></canvas></div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded p-2.5 flex flex-col items-center shadow-sm">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Incoming Alert Trend</span>
+                        <div class="flex-1 w-full relative"><canvas id="chart-alerts"></canvas></div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded p-2.5 flex flex-col items-center shadow-sm">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Regional Prevention Rate</span>
+                        <div class="flex-1 w-full relative"><canvas id="chart-regions"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Sidebar: Case briefings, XAI and Interventions -->
+        <aside class="w-1/4 bg-slate-50 flex flex-col overflow-y-auto custom-scrollbar text-slate-800">
+            <!-- Simulation & ML Control Panel -->
+            <div class="p-5 border-b border-slate-200 bg-slate-100">
+                <h2 id="hud-title-header" class="text-xs font-black text-slate-700 tracking-wider uppercase mb-3"><i class="fa-solid fa-sliders mr-2 text-indigo-500"></i>Simulation Control HUD</h2>
+                <div class="space-y-3 text-xs">
+                    <div class="space-y-1">
+                        <div class="flex justify-between font-bold text-slate-500 text-[10px]">
+                            <span>MIN ML CONFIDENCE:</span>
+                            <span id="label-conf-thresh" class="text-indigo-600 font-mono">55%</span>
+                        </div>
+                        <input type="range" id="slider-conf-thresh" min="40" max="95" value="55" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-650">
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex justify-between font-bold text-slate-500 text-[10px]">
+                            <span>RISK THRESHOLD FILTER:</span>
+                        </div>
+                        <select id="select-risk-range" class="w-full text-[10px] font-bold px-2 py-1.5 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                            <option value="all">Display All Nodes</option>
+                            <option value="med_high" selected>Medium & High Risk Only (>= 0.40)</option>
+                            <option value="high">High Risk Only (>= 0.70)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Selected Case Briefing -->
+            <div class="p-5 border-b border-slate-200 bg-white">
+                <h2 id="brief-title-header" class="text-xs font-black text-slate-700 tracking-wider uppercase mb-2.5"><i class="fa-solid fa-id-card-clip mr-2 text-indigo-500"></i>Incident Brief</h2>
+                <div id="brief-empty" class="text-xs text-slate-400 p-4 text-center border border-dashed border-slate-350 rounded bg-slate-50">
+                    Select a complaint from the list to view predictions.
+                </div>
+                <div id="brief-details" class="hidden space-y-2 text-xs">
+                    <div class="flex justify-between border-b border-slate-100 pb-1"><span class="text-slate-500 font-semibold">Case ID:</span><span id="brief-id" class="font-bold text-slate-800">-</span></div>
+                    <div class="flex justify-between border-b border-slate-100 pb-1"><span class="text-slate-500 font-semibold">Category:</span><span id="brief-category" class="font-bold text-slate-700">-</span></div>
+                    <div class="flex justify-between border-b border-slate-100 pb-1"><span class="text-slate-500 font-semibold">Stolen Amount:</span><span id="brief-amount" class="font-black text-rose-600">-</span></div>
+                    <div class="flex justify-between border-b border-slate-100 pb-1"><span class="text-slate-500 font-semibold">Target Mule:</span><span id="brief-mule" class="text-indigo-600 font-mono font-bold">-</span></div>
+                    <div class="flex justify-between pb-1"><span class="text-slate-500 font-semibold">Incident Status:</span><span id="brief-status" class="px-2 py-0.5 rounded text-[10px] font-extrabold">-</span></div>
+                    
+                    <!-- Narrative scripts display -->
+                    <div class="mt-2 p-2 bg-slate-50 border border-slate-200 rounded text-[10px] leading-relaxed text-slate-500">
+                        <strong class="text-slate-700 block mb-0.5">Scam Narrative:</strong>
+                        <span id="brief-narrative">-</span>
+                    </div>
+
+                    <!-- Export evidence Brief button -->
+                    <button id="btn-show-evidence" class="mt-3 w-full py-2.5 px-4 text-xs font-bold text-slate-100 bg-indigo-650 hover:bg-indigo-650 rounded flex items-center justify-center space-x-2 shadow-md transition-all">
+                        <i class="fa-solid fa-file-shield"></i>
+                        <span id="span-btn-dossier">Generate Judicial Dossier</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- AI Explainability (XAI) Report Card -->
+            <div id="predictive-panel" class="hidden p-5 border-b border-slate-200 bg-slate-50">
+                <h2 id="xai-title-header" class="text-xs font-black text-slate-700 tracking-wider uppercase mb-3"><i class="fa-solid fa-magnifying-glass-chart mr-2 text-rose-600"></i>AI Explainability Report</h2>
+                <div class="space-y-3 text-xs">
+                    <div class="p-2.5 bg-white border border-slate-200 rounded text-[10px] leading-relaxed text-slate-500 shadow-sm">
+                        <strong class="text-slate-700 block mb-0.5">Syndicate:</strong>
+                        <span id="syndicate-name" class="font-bold text-indigo-650"></span>
+                        <span id="syndicate-mo" class="block mt-0.5"></span>
+                    </div>
+
+                    <div class="p-2.5 bg-white border border-slate-200 rounded text-[10px] leading-relaxed text-slate-500 shadow-sm">
+                        <strong class="text-rose-600 block mb-0.5 font-bold"><i class="fa-solid fa-route mr-1"></i>Laundering Corridor states:</strong>
+                        <span id="brief-corridor" class="font-mono font-bold text-slate-700"></span>
+                    </div>
+
+                    <div class="p-3 bg-red-50 border border-red-200 rounded flex items-center space-x-2 shadow-sm">
+                        <i class="fa-solid fa-hourglass text-red-650 animate-pulse text-lg"></i>
+                        <div>
+                            <span class="text-slate-600 font-bold block text-[10px]">Prediction Exit ATM:</span>
+                            <span id="pred-location-name" class="font-black text-slate-800 block"></span>
+                            <span id="pred-time-window" class="text-red-650 font-black block"></span>
+                        </div>
+                    </div>
+
+                    <!-- XAI Weight Bars -->
+                    <div class="space-y-2 pt-1">
+                        <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">AI Confidence Metrics</h4>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] font-bold"><span class="text-slate-500">Spatial Proximity weight:</span><span id="xai-proximity-pct" class="text-slate-700">-%</span></div>
+                            <div class="w-full bg-slate-200 rounded-full h-1 overflow-hidden"><div id="xai-proximity-bar" class="bg-indigo-500 h-full" style="width: 0%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] font-bold"><span class="text-slate-500">Graph Centrality weight:</span><span id="xai-centrality-pct" class="text-slate-700">-%</span></div>
+                            <div class="w-full bg-slate-200 rounded-full h-1 overflow-hidden"><div id="xai-centrality-bar" class="bg-sky-550 h-full" style="width: 0%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] font-bold"><span class="text-slate-500">Category MO Affinity:</span><span id="xai-affinity-pct" class="text-slate-700">-%</span></div>
+                            <div class="w-full bg-slate-200 rounded-full h-1 overflow-hidden"><div id="xai-affinity-bar" class="bg-rose-500 h-full" style="width: 0%"></div></div>
+                        </div>
+                        <p id="xai-reasoning" class="text-[9px] text-slate-500 leading-normal italic mt-2"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Control Room -->
+            <div id="action-panel" class="hidden p-5 border-b border-slate-200 bg-white">
+                <h2 id="actions-title-header" class="text-xs font-black text-slate-700 tracking-wider uppercase mb-3"><i class="fa-solid fa-shield-halved mr-2 text-emerald-600"></i>Proactive Actions</h2>
+                <div class="grid grid-cols-1 gap-2.5">
+                    <button id="btn-freeze-mule" class="py-2.5 px-4 text-xs font-bold text-slate-100 bg-emerald-600 hover:bg-emerald-500 rounded flex items-center justify-center space-x-2 shadow-md">
+                        <i class="fa-solid fa-snowflake"></i>
+                        <span id="span-btn-freeze">Freeze Mule Node</span>
+                    </button>
+                    <button id="btn-dispatch-lea" class="py-2.5 px-4 text-xs font-bold text-slate-100 bg-indigo-600 hover:bg-indigo-500 rounded flex items-center justify-center space-x-2 shadow-md">
+                        <i class="fa-solid fa-truck-velocity"></i>
+                        <span id="span-btn-dispatch">Dispatch Squad Route</span>
+                    </button>
+                    <button id="btn-cctv" class="py-2.5 px-4 text-xs font-bold text-slate-750 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-video text-rose-600 animate-pulse animate-bounce"></i>
+                        <span id="span-btn-cctv">Monitor ATM CCTV</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Notifications log console -->
+            <div class="p-5 flex-1 flex flex-col min-h-[200px] bg-slate-50">
+                <h2 id="console-title-header" class="text-xs font-black text-slate-500 tracking-wider uppercase mb-2"><i class="fa-solid fa-terminal mr-2 text-slate-400"></i>Action Log Console</h2>
+                <div id="logs-console" class="flex-1 bg-white border border-slate-200 rounded p-3 font-mono text-[9px] text-emerald-600 overflow-y-auto custom-scrollbar space-y-1.5 h-[150px] shadow-sm">
+                    <div class="text-slate-400">// Command SOC active. Dynamic graph nodes listening...</div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ATM CCTV LIVE STREAM OVERLAY MODAL -->
+    <div id="cctv-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white border border-slate-200 rounded-lg max-w-xl w-full p-5 flex flex-col space-y-4 shadow-2xl relative text-slate-800 mx-4">
+            <button id="close-cctv-btn" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-times text-lg"></i></button>
+            <div class="flex items-center space-x-2 border-b border-slate-100 pb-2">
+                <span class="flex w-2.5 h-2.5 relative">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600"></span>
+                </span>
+                <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider">AI CCTV Feed - ATM Node <span id="cctv-atm-id" class="text-red-600 font-mono"></span></h3>
+            </div>
+            
+            <div class="relative overflow-hidden border border-slate-200 rounded bg-black">
+                <canvas id="cctv-canvas" class="w-full aspect-video block"></canvas>
+                <div class="absolute inset-0 pointer-events-none scanline opacity-30"></div>
+                <div class="absolute top-4 left-4 bg-black/60 border border-green-500/30 px-2 py-0.5 rounded font-mono text-[9px] text-green-400">
+                    CAM_01 // SECURE_VPN
+                </div>
+                <div class="absolute bottom-4 right-4 bg-black/60 border border-green-500/30 px-2 py-0.5 rounded font-mono text-[9px] text-green-400" id="cctv-timestamp">
+                    2026-08-23 18:00:00
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 text-xs font-mono">
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-1">
+                    <span class="text-slate-400 text-[10px] block">AI SUSPECT DETECTION</span>
+                    <span id="cctv-threat-status" class="text-red-600 font-extrabold">SUSPICIOUS DWELLING</span>
+                </div>
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-1">
+                    <span class="text-slate-400 text-[10px] block">FACE OBFUSCATION</span>
+                    <span id="cctv-obfuscation-pct" class="text-amber-600 font-extrabold">85% (HELMET/MASK)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JUDICIAL EVIDENCE DOSSIER MODAL -->
+    <div id="evidence-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white border border-slate-200 rounded-lg max-w-4xl w-full p-6 flex flex-col space-y-4 shadow-2xl relative h-[85vh] text-slate-800 mx-4">
+            <button id="close-evidence-btn" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-times text-lg"></i></button>
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider flex items-center">
+                    <i class="fa-solid fa-file-shield text-indigo-600 mr-2"></i>Dynamic Judicial Case File
+                </h3>
+                <button id="btn-print-evidence" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded text-slate-700 border border-slate-200 shadow-sm">
+                    <i class="fa-solid fa-print mr-1.5"></i>Print Evidence Report
+                </button>
+            </div>
+            
+            <div id="evidence-content" class="flex-1 overflow-y-auto custom-scrollbar p-6 bg-slate-50 border border-slate-200 rounded text-slate-700 text-xs leading-relaxed font-sans prose max-w-none">
+                <!-- Dynamic Evidence Markdown converted to HTML -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Vis.js styling overlay -->
+    <div id="node-info-tooltip" class="absolute hidden bg-white border border-slate-200 text-xs px-3 py-2 rounded shadow-xl z-50 pointer-events-none text-slate-700"></div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
